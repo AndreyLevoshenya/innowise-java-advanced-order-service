@@ -25,6 +25,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.UUID;
+
 import static com.inno.controller.RestConstants.ORDERS_V1_API_PATH;
 import static org.springframework.http.HttpStatus.CREATED;
 
@@ -58,7 +60,7 @@ public class OrderController implements BaseController<OrderDtoRequest, OrderDto
             @AuthenticationPrincipal Jwt jwt,
             @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
     ) {
-        Long userId = jwt.getClaim("userId");
+        UUID userId = jwt.getClaim("userId");
 
         Page<OrderDtoResponse> pageDtoResponse = orderService.findAllByUserIdAndDeletedFalse(userId, pageable);
         return ResponseEntity.ok(pageDtoResponse);
@@ -79,7 +81,7 @@ public class OrderController implements BaseController<OrderDtoRequest, OrderDto
             @Valid @RequestBody OrderDtoRequest createRequest,
             @AuthenticationPrincipal Jwt jwt) {
 
-        Long userId = jwt.getClaim("userId");
+        UUID userId = jwt.getClaim("userId");
 
         OrderDtoRequest request = new OrderDtoRequest(userId, createRequest.orderItems());
         OrderDtoResponse response = orderService.create(request);
