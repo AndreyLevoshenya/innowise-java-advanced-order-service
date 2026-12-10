@@ -11,6 +11,23 @@ spring:
         jwt:
           public-key-location: file:${JWT_PUBLIC_KEY_PATH}
 
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: order-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.inno.orderservice.event
+        spring.json.value.default.type: com.inno.orderservice.event.CreatePaymentEvent
+        spring.json.use.type.headers: false
+
 services:
   user-service:
     url: ${USER_SERVICE_URL}
+
+app:
+  kafka:
+    topics:
+      payment-created: CREATE_PAYMENT
