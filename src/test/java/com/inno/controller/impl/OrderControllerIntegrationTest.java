@@ -1,13 +1,15 @@
 package com.inno.controller.impl;
 
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.stubbing.StubMapping;
 import com.inno.repository.ItemRepository;
 import com.inno.repository.OrderRepository;
 import com.inno.repository.model.Item;
 import com.inno.repository.model.Order;
-import com.sun.net.httpserver.HttpServer;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -17,17 +19,16 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-import java.io.IOException;
 import java.math.BigDecimal;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.any;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static com.inno.controller.RestConstants.ORDERS_V1_API_PATH;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.empty;
@@ -44,6 +45,7 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
     private static final String MY_ORDERS = ORDERS_V1_API_PATH + "/my";
 
     private static final UUID TEST_USER_ID = UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
+    private static final UUID NOT_EXISTING_USER_ID = UUID.fromString("111e111-e11b-11d1-a111-111111110000");
     private static final long NOT_EXISTING_ID = 999_999L;
 
     private static final String USER_SERVICE_RESPONSE = """
@@ -58,18 +60,14 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
                 "updatedAt": "2026-01-01T10:00:00"
             }
             """;
+    private static final WireMockServer USER_SERVICE_SERVER =
+            new WireMockServer(wireMockConfig().dynamicPort());
+    private static StubMapping userServiceStub;
 
-    /*
-     * A small HTTP server replaces the external User Service.
-     * UserServiceClient and CircuitBreaker remain real.
-     */
-    private static final AtomicReference<Integer> USER_SERVICE_STATUS =
-            new AtomicReference<>(200);
+    static {
+        USER_SERVICE_SERVER.start();
+    }
 
-    private static final AtomicInteger USER_SERVICE_REQUESTS =
-            new AtomicInteger();
-
-    private static final HttpServer USER_SERVICE_SERVER = startUserServiceServer();
     @LocalServerPort
     private int port;
     @Autowired
@@ -80,49 +78,41 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
     private CircuitBreakerRegistry circuitBreakerRegistry;
     private long itemId;
 
-    private static HttpServer startUserServiceServer() {
-        try {
-            HttpServer server = HttpServer.create(
-                    new InetSocketAddress("localhost", 0),
-                    0
-            );
-
-            server.createContext("/", exchange -> {
-                USER_SERVICE_REQUESTS.incrementAndGet();
-
-                int status = USER_SERVICE_STATUS.get();
-                byte[] response = (
-                        status == 200
-                                ? USER_SERVICE_RESPONSE
-                                : "{\"message\":\"User Service unavailable\"}"
-                ).getBytes(StandardCharsets.UTF_8);
-
-                exchange.getResponseHeaders().set(
-                        "Content-Type",
-                        "application/json"
-                );
-
-                exchange.sendResponseHeaders(status, response.length);
-
-                try (var output = exchange.getResponseBody()) {
-                    output.write(response);
-                }
-            });
-
-            server.start();
-            return server;
-        } catch (IOException exception) {
-            throw new ExceptionInInitializerError(exception);
-        }
-    }
-
     @DynamicPropertySource
     static void configureUserService(DynamicPropertyRegistry registry) {
         registry.add(
                 "services.user-service.url",
-                () -> "http://localhost:" + USER_SERVICE_SERVER.getAddress().getPort()
+                USER_SERVICE_SERVER::baseUrl
         );
     }
+
+    @AfterAll
+    static void stopUserService() {
+        USER_SERVICE_SERVER.stop();
+    }
+
+    private static void stubUserService(int status) {
+        if (userServiceStub != null) {
+            USER_SERVICE_SERVER.removeStubMapping(userServiceStub);
+        }
+
+        userServiceStub = USER_SERVICE_SERVER.stubFor(
+                any(anyUrl()).willReturn(
+                        aResponse()
+                                .withStatus(status)
+                                .withHeader("Content-Type", "application/json")
+                                .withBody(
+                                        status == 200
+                                                ? USER_SERVICE_RESPONSE
+                                                : """
+                                                {"message":"User Service unavailable"}
+                                                """
+                                )
+                )
+        );
+    }
+
+    // ---------- helpers ----------
 
     @BeforeEach
     void setUp() {
@@ -131,8 +121,10 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
         orderRepository.deleteAll();
         itemRepository.deleteAll();
 
-        USER_SERVICE_STATUS.set(200);
-        USER_SERVICE_REQUESTS.set(0);
+        USER_SERVICE_SERVER.resetAll();
+        userServiceStub = null;
+
+        stubUserService(200);
 
         circuitBreakerRegistry
                 .circuitBreaker("userService")
@@ -140,8 +132,6 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
 
         itemId = createItemInDb("Test item", new BigDecimal("10.00"));
     }
-
-    // ---------- helpers ----------
 
     private long createItemInDb(String name, BigDecimal price) {
         Item item = new Item();
@@ -345,7 +335,7 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
         void shouldReturn404() {
             given()
                     .when()
-                    .get(BY_ID, NOT_EXISTING_ID)
+                    .get(BY_ID, NOT_EXISTING_USER_ID)
                     .then()
                     .statusCode(404);
         }
@@ -587,7 +577,7 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
                     .contentType(ContentType.JSON)
                     .body(orderBody(TEST_USER_ID, itemId, 2))
                     .when()
-                    .put(BY_ID, NOT_EXISTING_ID)
+                    .put(BY_ID, NOT_EXISTING_USER_ID)
                     .then()
                     .statusCode(404);
         }
@@ -673,7 +663,7 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
         void shouldReturn404() {
             given()
                     .when()
-                    .delete(BY_ID, NOT_EXISTING_ID)
+                    .delete(BY_ID, NOT_EXISTING_USER_ID)
                     .then()
                     .statusCode(404);
         }
@@ -688,7 +678,7 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
         @Test
         @DisplayName("returns 503 when User Service is unavailable")
         void shouldReturn503WhenUserServiceUnavailable() {
-            USER_SERVICE_STATUS.set(500);
+            stubUserService(500);
 
             given()
                     .contentType(ContentType.JSON)
@@ -698,14 +688,14 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
                     .then()
                     .statusCode(503);
 
-            assertEquals(1, USER_SERVICE_REQUESTS.get());
+            assertEquals(1, USER_SERVICE_SERVER.getAllServeEvents().size());
             assertEquals(0, orderRepository.count());
         }
 
         @Test
         @DisplayName("opens circuit after reaching failure rate threshold")
         void shouldOpenCircuitAfterFailures() {
-            USER_SERVICE_STATUS.set(500);
+            stubUserService(500);
 
             /*
              * Configuration:
@@ -725,7 +715,7 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
                         .statusCode(503);
             }
 
-            assertEquals(5, USER_SERVICE_REQUESTS.get());
+            assertEquals(5, USER_SERVICE_SERVER.getAllServeEvents().size());
 
             assertEquals(
                     io.github.resilience4j.circuitbreaker.CircuitBreaker.State.OPEN,
@@ -738,7 +728,7 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
         @Test
         @DisplayName("does not call User Service when circuit is open")
         void shouldNotCallUserServiceWhenCircuitIsOpen() {
-            USER_SERVICE_STATUS.set(500);
+            stubUserService(500);
 
             for (int i = 0; i < 5; i++) {
                 given()
@@ -750,7 +740,7 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
                         .statusCode(503);
             }
 
-            assertEquals(5, USER_SERVICE_REQUESTS.get());
+            assertEquals(5, USER_SERVICE_SERVER.getAllServeEvents().size());
 
             // The sixth request should fail fast without an HTTP call.
             given()
@@ -761,13 +751,13 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
                     .then()
                     .statusCode(503);
 
-            assertEquals(5, USER_SERVICE_REQUESTS.get());
+            assertEquals(5, USER_SERVICE_SERVER.getAllServeEvents().size());
         }
 
         @Test
         @DisplayName("calls User Service again after circuit is reset")
         void shouldCallUserServiceAfterCircuitReset() {
-            USER_SERVICE_STATUS.set(500);
+            stubUserService(500);
 
             for (int i = 0; i < 5; i++) {
                 given()
@@ -783,7 +773,7 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
                     .circuitBreaker("userService")
                     .reset();
 
-            USER_SERVICE_STATUS.set(200);
+            stubUserService(200);
 
             given()
                     .contentType(ContentType.JSON)
@@ -793,7 +783,7 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
                     .then()
                     .statusCode(201);
 
-            assertEquals(6, USER_SERVICE_REQUESTS.get());
+            assertEquals(6, USER_SERVICE_SERVER.getAllServeEvents().size());
         }
     }
 }
