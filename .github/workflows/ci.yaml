@@ -43,7 +43,7 @@ jobs:
           docker ps
 
       - name: Run tests
-        run: ./gradlew test jacocoTestReport --no-daemon
+        run: ./gradlew test --no-daemon
 
       - name: Upload test results
         if: always()
@@ -52,7 +52,6 @@ jobs:
           name: test-results
           path: |
             build/reports/tests/test/
-            build/reports/jacoco/test/
           if-no-files-found: ignore
           retention-days: 7
 
@@ -69,7 +68,7 @@ jobs:
 
       - name: Save Docker image
         if: success()
-        run: docker save order-service:${GITHUB_SHA} -o order-service.tar
+        run: docker save order-service:${IMAGE_TAG} -o order-service.tar
 
       - name: Upload Docker image artifact
         if: success()

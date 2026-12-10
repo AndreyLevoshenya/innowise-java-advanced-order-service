@@ -6,6 +6,7 @@ testcontainers = "1.21.3"
 restassured = "6.0.0"
 jackson = "2.22.3"
 springcloud = "5.0.3"
+wiremock = "3.13.1"
 
 [libraries]
 
@@ -26,3 +27,4 @@ testcontainers-junit-jupiter = { module = "org.testcontainers:junit-jupiter", ve
 testcontainers-postgresql = { module = "org.testcontainers:postgresql", version.ref = "testcontainers"}
 restassured = { module = "io.rest-assured:rest-assured", version.ref = "restassured"}
 jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson"}
+wiremock = { module = "org.wiremock:wiremock", version.ref = "wiremock"}
