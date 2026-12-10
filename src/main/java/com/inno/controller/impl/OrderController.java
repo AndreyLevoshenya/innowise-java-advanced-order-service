@@ -4,6 +4,7 @@ import com.inno.controller.BaseController;
 import com.inno.service.OrderService;
 import com.inno.service.dto.OrderDtoRequest;
 import com.inno.service.dto.OrderDtoResponse;
+import com.inno.service.dto.OrderSearchingRequest;
 import com.inno.service.dto.SearchingRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,20 +12,14 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 import static com.inno.controller.RestConstants.ORDERS_V1_API_PATH;
@@ -51,6 +46,28 @@ public class OrderController implements BaseController<OrderDtoRequest, OrderDto
             searchingRequest = new SearchingRequest(search);
         }
         Page<OrderDtoResponse> pageDtoResponse = orderService.findAll(searchingRequest, pageable);
+        return ResponseEntity.ok(pageDtoResponse);
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAuthority('ADMIN')")
+    public ResponseEntity<Page<OrderDtoResponse>> findAll(
+            @RequestParam(name = "status", required = false) String status,
+            @RequestParam(name = "createdFrom", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            LocalDateTime createdFrom,
+            @RequestParam(name = "createdTo", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            LocalDateTime createdTo,
+            @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC)
+            Pageable pageable
+    ) {
+        OrderSearchingRequest searchingRequest =
+                new OrderSearchingRequest(status, createdFrom, createdTo);
+
+        Page<OrderDtoResponse> pageDtoResponse =
+                orderService.findAll(searchingRequest, pageable);
+
         return ResponseEntity.ok(pageDtoResponse);
     }
 

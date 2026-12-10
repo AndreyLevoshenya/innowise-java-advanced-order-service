@@ -1,6 +1,7 @@
 package com.inno.service.impl;
 
 import com.inno.filter.EntitySpecification;
+import com.inno.filter.OrderSpecification;
 import com.inno.repository.ItemRepository;
 import com.inno.repository.OrderRepository;
 import com.inno.repository.model.Item;
@@ -8,11 +9,7 @@ import com.inno.repository.model.Order;
 import com.inno.repository.model.OrderItem;
 import com.inno.service.OrderService;
 import com.inno.service.client.UserServiceClient;
-import com.inno.service.dto.OrderDtoRequest;
-import com.inno.service.dto.OrderDtoResponse;
-import com.inno.service.dto.OrderItemDtoRequest;
-import com.inno.service.dto.SearchingRequest;
-import com.inno.service.dto.UserDtoResponse;
+import com.inno.service.dto.*;
 import com.inno.service.exception.NotFoundException;
 import com.inno.service.mapper.OrderDtoMapper;
 import org.slf4j.Logger;
@@ -34,7 +31,7 @@ import static com.inno.service.exception.ExceptionErrorCodes.ORDER_DOES_NOT_EXIS
 @Service
 public class OrderServiceImpl implements OrderService {
     private static final Logger LOGGER = LoggerFactory.getLogger(OrderServiceImpl.class);
-    private static final List<String> fieldsToSearch = List.of("name", "status");
+    private static final List<String> fieldsToSearch = List.of("status");
 
     private final OrderRepository orderRepository;
     private final OrderDtoMapper orderDtoMapper;
@@ -52,17 +49,51 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional(readOnly = true)
     public Page<OrderDtoResponse> findAll(SearchingRequest searchingRequest, Pageable pageable) {
-        Page<Order> orders;
-        if (searchingRequest == null) {
-            LOGGER.info("Reading all orders");
-             orders = orderRepository.findAll(pageable);
+        Specification<Order> specification = Specification
+                .where(OrderSpecification.notDeleted());
+
+        if (searchingRequest != null
+                && searchingRequest.getValue() != null
+                && !searchingRequest.getValue().isBlank()) {
+
+            LOGGER.info("Reading orders for {}", searchingRequest.getValue());
+
+            specification = specification.and(
+                    EntitySpecification.searchByFields(
+                            fieldsToSearch,
+                            searchingRequest.getValue()
+                    )
+            );
         } else {
-            LOGGER.info("Reading all orders for {}", searchingRequest.getValue());
-            Specification<Order> specification = EntitySpecification.searchByFields(fieldsToSearch, searchingRequest.getValue());
-            orders = orderRepository.findAll(specification, pageable);
+            LOGGER.info("Reading all orders");
         }
 
-        return orders.map(this::toDto);
+        return orderRepository.findAll(specification, pageable)
+                .map(this::toDto);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<OrderDtoResponse> findAll(OrderSearchingRequest searchingRequest, Pageable pageable) {
+        Specification<Order> specification = Specification
+                .where(OrderSpecification.notDeleted());
+
+        if (searchingRequest != null) {
+            specification = specification
+                    .and(OrderSpecification.createdFrom(
+                            searchingRequest.getCreatedFrom()))
+                    .and(OrderSpecification.createdTo(
+                            searchingRequest.getCreatedTo()))
+                    .and(OrderSpecification.hasStatuses(
+                            searchingRequest.getValue() == null
+                                    || searchingRequest.getValue().isBlank()
+                                    ? null
+                                    : List.of(searchingRequest.getValue())
+                    ));
+        }
+
+        return orderRepository.findAll(specification, pageable)
+                .map(this::toDto);
     }
 
     @Override
@@ -70,9 +101,12 @@ public class OrderServiceImpl implements OrderService {
     public OrderDtoResponse findById(Long id) {
         LOGGER.info("Reading order by id {}", id);
         Order order = orderRepository.findById(id)
+                .filter(o -> !o.isDeleted())
                 .orElseThrow(() -> {
                     LOGGER.warn("Order with id {} not found", id);
-                    return new NotFoundException(String.format(ORDER_DOES_NOT_EXIST.getErrorMessage(), id));
+                    return new NotFoundException(
+                            String.format(ORDER_DOES_NOT_EXIST.getErrorMessage(), id)
+                    );
                 });
         return toDto(order);
     }
