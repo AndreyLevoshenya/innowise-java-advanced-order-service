@@ -29,13 +29,20 @@ import org.springframework.data.jpa.domain.Specification;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class OrderServiceImplTest {
+    private static final UUID USER_ID = UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
 
     @Mock
     private OrderRepository orderRepository;
@@ -65,10 +72,10 @@ class OrderServiceImplTest {
         item.setPrice(new BigDecimal("100.00"));
 
         order = new Order();
-        order.setUserId(1L);
+        order.setUserId(USER_ID);
 
         request = new OrderDtoRequest(
-                1L,
+                USER_ID,
                 List.of(new OrderItemDtoRequest(10L, 2))
         );
 
@@ -84,17 +91,17 @@ class OrderServiceImplTest {
         Page<Order> orders = new PageImpl<>(List.of(order));
 
         when(orderRepository.findAll(pageable)).thenReturn(orders);
-        when(userServiceClient.getUserById(1L)).thenReturn(userResponse);
+        when(userServiceClient.getUserById(USER_ID)).thenReturn(userResponse);
         when(orderDtoMapper.modelToDto(order, userResponse)).thenReturn(response);
 
         Page<OrderDtoResponse> result =
-                orderService.findAll(null, pageable);
+                orderService.findAll((SearchingRequest) null, pageable);
 
         assertEquals(1, result.getTotalElements());
         assertSame(response, result.getContent().getFirst());
 
         verify(orderRepository).findAll(pageable);
-        verify(userServiceClient).getUserById(1L);
+        verify(userServiceClient).getUserById(USER_ID);
         verify(orderDtoMapper).modelToDto(order, userResponse);
 
         verify(orderRepository, never())
@@ -114,7 +121,7 @@ class OrderServiceImplTest {
                 any(Specification.class), eq(pageable)
         )).thenReturn(orders);
 
-        when(userServiceClient.getUserById(1L)).thenReturn(userResponse);
+        when(userServiceClient.getUserById(USER_ID)).thenReturn(userResponse);
         when(orderDtoMapper.modelToDto(order, userResponse)).thenReturn(response);
 
         Page<OrderDtoResponse> result =
@@ -155,7 +162,7 @@ class OrderServiceImplTest {
         when(orderRepository.findById(10L))
                 .thenReturn(Optional.of(order));
 
-        when(userServiceClient.getUserById(1L)).thenReturn(userResponse);
+        when(userServiceClient.getUserById(USER_ID)).thenReturn(userResponse);
         when(orderDtoMapper.modelToDto(order, userResponse)).thenReturn(response);
 
         OrderDtoResponse result = orderService.findById(10L);
@@ -163,7 +170,7 @@ class OrderServiceImplTest {
         assertSame(response, result);
 
         verify(orderRepository).findById(10L);
-        verify(userServiceClient).getUserById(1L);
+        verify(userServiceClient).getUserById(USER_ID);
         verify(orderDtoMapper).modelToDto(order, userResponse);
     }
 
@@ -188,7 +195,7 @@ class OrderServiceImplTest {
         when(itemRepository.findById(10L)).thenReturn(Optional.of(item));
         when(orderRepository.save(order)).thenReturn(order);
 
-        when(userServiceClient.getUserById(1L)).thenReturn(userResponse);
+        when(userServiceClient.getUserById(USER_ID)).thenReturn(userResponse);
         when(orderDtoMapper.modelToDto(order, userResponse)).thenReturn(response);
 
         OrderDtoResponse result = orderService.create(request);
@@ -203,7 +210,7 @@ class OrderServiceImplTest {
         verify(orderDtoMapper).dtoToModel(request);
         verify(itemRepository).findById(10L);
         verify(orderRepository).save(order);
-        verify(userServiceClient).getUserById(1L);
+        verify(userServiceClient).getUserById(USER_ID);
         verify(orderDtoMapper).modelToDto(order, userResponse);
     }
 
@@ -231,7 +238,7 @@ class OrderServiceImplTest {
         updatedItem.setPrice(new BigDecimal("50.00"));
 
         OrderDtoRequest updateRequest = new OrderDtoRequest(
-                2L,
+                USER_ID,
                 List.of(new OrderItemDtoRequest(20L, 3))
         );
 
@@ -241,7 +248,7 @@ class OrderServiceImplTest {
         when(itemRepository.findById(20L))
                 .thenReturn(Optional.of(updatedItem));
 
-        when(userServiceClient.getUserById(2L)).thenReturn(userResponse);
+        when(userServiceClient.getUserById(USER_ID)).thenReturn(userResponse);
         when(orderDtoMapper.modelToDto(order, userResponse)).thenReturn(response);
 
         OrderDtoResponse result =
@@ -249,7 +256,7 @@ class OrderServiceImplTest {
 
         assertSame(response, result);
 
-        assertEquals(2L, order.getUserId());
+        assertEquals(USER_ID, order.getUserId());
         assertEquals(new BigDecimal("150.00"), order.getTotalPrice());
 
         assertEquals(1, order.getOrderItems().size());
@@ -258,7 +265,7 @@ class OrderServiceImplTest {
 
         verify(orderRepository).findById(10L);
         verify(itemRepository).findById(20L);
-        verify(userServiceClient).getUserById(2L);
+        verify(userServiceClient).getUserById(USER_ID);
         verify(orderDtoMapper).modelToDto(order, userResponse);
 
         // Update relies on JPA dirty checking.
@@ -361,20 +368,20 @@ class OrderServiceImplTest {
         Pageable pageable = PageRequest.of(0, 10);
         Page<Order> orders = new PageImpl<>(List.of(order));
 
-        when(orderRepository.findAllByUserIdAndDeletedFalse(1L, pageable))
+        when(orderRepository.findAllByUserIdAndDeletedFalse(USER_ID, pageable))
                 .thenReturn(orders);
 
-        when(userServiceClient.getUserById(1L)).thenReturn(userResponse);
+        when(userServiceClient.getUserById(USER_ID)).thenReturn(userResponse);
         when(orderDtoMapper.modelToDto(order, userResponse)).thenReturn(response);
 
         Page<OrderDtoResponse> result =
-                orderService.findAllByUserIdAndDeletedFalse(1L, pageable);
+                orderService.findAllByUserIdAndDeletedFalse(USER_ID, pageable);
 
         assertEquals(1, result.getTotalElements());
         assertSame(response, result.getContent().getFirst());
 
-        verify(orderRepository).findAllByUserIdAndDeletedFalse(1L, pageable);
-        verify(userServiceClient).getUserById(1L);
+        verify(orderRepository).findAllByUserIdAndDeletedFalse(USER_ID, pageable);
+        verify(userServiceClient).getUserById(USER_ID);
         verify(orderDtoMapper).modelToDto(order, userResponse);
     }
 
@@ -382,11 +389,11 @@ class OrderServiceImplTest {
     void findAllByUserIdAndDeletedFalseShouldReturnEmptyPageWhenNoOrdersExist() {
         Pageable pageable = PageRequest.of(0, 10);
 
-        when(orderRepository.findAllByUserIdAndDeletedFalse(1L, pageable))
+        when(orderRepository.findAllByUserIdAndDeletedFalse(USER_ID, pageable))
                 .thenReturn(Page.empty(pageable));
 
         Page<OrderDtoResponse> result =
-                orderService.findAllByUserIdAndDeletedFalse(1L, pageable);
+                orderService.findAllByUserIdAndDeletedFalse(USER_ID, pageable);
 
         assertTrue(result.isEmpty());
 
@@ -397,33 +404,31 @@ class OrderServiceImplTest {
 
     @Test
     void isOwnerShouldReturnTrueWhenUserOwnsOrder() {
-        when(orderRepository.existsByIdAndUserIdAndDeletedFalse(10L, 1L))
+        when(orderRepository.existsByIdAndUserIdAndDeletedFalse(10L, USER_ID))
                 .thenReturn(true);
 
-        boolean result = orderService.isOwner(10L, 1L);
+        boolean result = orderService.isOwner(10L, USER_ID);
 
         assertTrue(result);
 
-        verify(orderRepository).existsByIdAndUserIdAndDeletedFalse(10L, 1L);
+        verify(orderRepository).existsByIdAndUserIdAndDeletedFalse(10L, USER_ID);
     }
 
     @Test
     void isOwnerShouldReturnFalseWhenUserDoesNotOwnOrder() {
-        when(orderRepository.existsByIdAndUserIdAndDeletedFalse(10L, 2L))
+        when(orderRepository.existsByIdAndUserIdAndDeletedFalse(10L, USER_ID))
                 .thenReturn(false);
 
-        boolean result = orderService.isOwner(10L, 2L);
+        boolean result = orderService.isOwner(10L, USER_ID);
 
         assertFalse(result);
 
-        verify(orderRepository).existsByIdAndUserIdAndDeletedFalse(10L, 2L);
+        verify(orderRepository).existsByIdAndUserIdAndDeletedFalse(10L, USER_ID);
     }
 
     @Test
     void create_shouldCalculateTotalPriceForMultipleItems() {
         // Arrange
-        Long userId = 1L;
-
         Item item1 = new Item("item1", new BigDecimal("100.00"));
 
         Item item2 = new Item("item2", new BigDecimal("50.00"));
@@ -433,10 +438,10 @@ class OrderServiceImplTest {
                 new OrderItemDtoRequest(2L, 3)
         );
 
-        OrderDtoRequest request = new OrderDtoRequest(userId, orderItems);
+        OrderDtoRequest request = new OrderDtoRequest(USER_ID, orderItems);
 
         Order order = new Order();
-        order.setUserId(userId);
+        order.setUserId(USER_ID);
 
         UserDtoResponse user = mock(UserDtoResponse.class);
         OrderDtoResponse expectedResponse = mock(OrderDtoResponse.class);
@@ -445,7 +450,7 @@ class OrderServiceImplTest {
         when(itemRepository.findById(1L)).thenReturn(Optional.of(item1));
         when(itemRepository.findById(2L)).thenReturn(Optional.of(item2));
         when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(userServiceClient.getUserById(userId)).thenReturn(user);
+        when(userServiceClient.getUserById(USER_ID)).thenReturn(user);
         when(orderDtoMapper.modelToDto(order, user)).thenReturn(expectedResponse);
 
         // Act
