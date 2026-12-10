@@ -21,6 +21,7 @@ dependencies {
     implementation libs.mapstruct
     implementation libs.spring.cloud.starter.circuitbreaker.resilience4j
     implementation libs.springboot.starter.oauth2.resource.server
+    implementation libs.springboot.starter.kafka;
 
     runtimeOnly libs.postgresql
 

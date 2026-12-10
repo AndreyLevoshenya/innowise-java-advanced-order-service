@@ -212,4 +212,30 @@ public class OrderServiceImpl implements OrderService {
 
         order.setTotalPrice(calculateTotalPrice(order));
     }
+
+
+    @Override
+    @Transactional
+    public void updateOrderStatus(Long orderId, String paymentStatus) {
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() ->
+                        new NotFoundException(String.format(ORDER_DOES_NOT_EXIST.getErrorMessage(), orderId))
+                );
+
+        if (order.isDeleted()) {
+            throw new NotFoundException(String.format(ORDER_DOES_NOT_EXIST.getErrorMessage(), orderId));
+        }
+
+        String orderStatus = switch (paymentStatus) {
+            case "SUCCESS" -> "PAID";
+            case "FAILED" -> "PAYMENT_FAILED";
+            default -> throw new IllegalArgumentException(
+                    "Unknown payment status: " + paymentStatus
+            );
+        };
+
+        order.setStatus(orderStatus);
+        orderRepository.save(order);
+    }
 }

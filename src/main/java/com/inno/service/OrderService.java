@@ -14,4 +14,6 @@ public interface OrderService extends BaseService<OrderDtoRequest, OrderDtoRespo
     Page<OrderDtoResponse> findAllByUserIdAndDeletedFalse(UUID userId, Pageable pageable);
 
     boolean isOwner(Long orderId, UUID userId);
+
+    void updateOrderStatus(Long orderId, String paymentStatus);
 }
