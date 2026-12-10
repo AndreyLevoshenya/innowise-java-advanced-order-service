@@ -1,7 +1,7 @@
 package com.inno.service.dto;
 
 public class SearchingRequest {
-    protected String value;
+    private String value;
 
     public SearchingRequest() {
     }
