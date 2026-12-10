@@ -32,6 +32,7 @@ dependencies {
     testImplementation libs.testcontainers.postgresql
     testImplementation libs.restassured
     testImplementation libs.jackson.databind
+    testImplementation libs.wiremock
 }
 
 tasks.named('bootJar') {
