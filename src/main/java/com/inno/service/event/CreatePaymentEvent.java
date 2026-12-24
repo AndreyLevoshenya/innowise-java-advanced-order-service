@@ -1,4 +1,4 @@
-package com.inno.service.dto;
+package com.inno.service.event;
 
 import java.math.BigDecimal;
 import java.time.Instant;
