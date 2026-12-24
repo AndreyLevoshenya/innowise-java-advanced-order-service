@@ -1,7 +1,7 @@
 package com.inno.service.messaging;
 
 import com.inno.service.OrderService;
-import com.inno.service.dto.CreatePaymentEvent;
+import com.inno.service.event.CreatePaymentEvent;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 

@@ -15,8 +15,8 @@ spring:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       properties:
-        spring.json.trusted.packages: com.inno.orderservice.event
-        spring.json.value.default.type: com.inno.orderservice.event.CreatePaymentEvent
+        spring.json.trusted.packages: com.inno.service.event
+        spring.json.value.default.type: com.inno.service.event.CreatePaymentEvent
         spring.json.use.type.headers: false
 
   profiles:
