@@ -1,11 +1,10 @@
 package com.inno.controller.impl;
 
-import com.inno.controller.BaseController;
+import com.inno.controller.OrderController;
 import com.inno.service.OrderService;
 import com.inno.service.dto.OrderDtoRequest;
 import com.inno.service.dto.OrderDtoResponse;
 import com.inno.service.dto.OrderSearchingRequest;
-import com.inno.service.dto.SearchingRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -27,28 +26,15 @@ import static org.springframework.http.HttpStatus.CREATED;
 
 @RestController
 @RequestMapping(value = ORDERS_V1_API_PATH)
-public class OrderController implements BaseController<OrderDtoRequest, OrderDtoResponse, Long> {
+public class OrderControllerImpl implements OrderController {
     private final OrderService orderService;
 
     @Autowired
-    public OrderController(OrderService orderService) {
+    public OrderControllerImpl(OrderService orderService) {
         this.orderService = orderService;
     }
 
     @Override
-    @GetMapping
-    @PreAuthorize("hasAuthority('ADMIN')")
-    public ResponseEntity<Page<OrderDtoResponse>> findAll(
-            @RequestParam(name = "status", required = false) String search,
-            @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        SearchingRequest searchingRequest = null;
-        if (search != null && !search.isBlank()) {
-            searchingRequest = new SearchingRequest(search);
-        }
-        Page<OrderDtoResponse> pageDtoResponse = orderService.findAll(searchingRequest, pageable);
-        return ResponseEntity.ok(pageDtoResponse);
-    }
-
     @GetMapping
     @PreAuthorize("hasAuthority('ADMIN')")
     public ResponseEntity<Page<OrderDtoResponse>> findAll(

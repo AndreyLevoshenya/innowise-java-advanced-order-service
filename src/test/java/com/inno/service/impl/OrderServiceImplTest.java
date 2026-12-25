@@ -90,7 +90,7 @@ class OrderServiceImplTest {
         Pageable pageable = PageRequest.of(0, 10);
         Page<Order> orders = new PageImpl<>(List.of(order));
 
-        when(orderRepository.findAll(pageable)).thenReturn(orders);
+        when(orderRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(orders);
         when(userServiceClient.getUserById(USER_ID)).thenReturn(userResponse);
         when(orderDtoMapper.modelToDto(order, userResponse)).thenReturn(response);
 
@@ -100,12 +100,9 @@ class OrderServiceImplTest {
         assertEquals(1, result.getTotalElements());
         assertSame(response, result.getContent().getFirst());
 
-        verify(orderRepository).findAll(pageable);
+        verify(orderRepository).findAll(any(Specification.class), eq(pageable));
         verify(userServiceClient).getUserById(USER_ID);
         verify(orderDtoMapper).modelToDto(order, userResponse);
-
-        verify(orderRepository, never())
-                .findAll(any(Specification.class), any(Pageable.class));
     }
 
     @Test

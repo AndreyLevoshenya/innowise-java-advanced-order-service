@@ -38,7 +38,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(UserServiceUnavailableException.class)
     public ResponseEntity<Object> handleUserServiceUnavailableException(UserServiceUnavailableException e) {
-        HttpStatus status = HttpStatus.CONFLICT;
+        HttpStatus status = HttpStatus.SERVICE_UNAVAILABLE;
         ApiException apiException = new ApiException(
                 USER_SERVICE_UNAVAILABLE_EXCEPTION.getErrorCode(),
                 e.getLocalizedMessage(),

@@ -14,6 +14,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.UUID;
 
 @Component
 @Profile("test")
@@ -28,7 +29,7 @@ public class TestJwtAuthenticationFilter extends OncePerRequestFilter {
 
         Jwt jwt = Jwt.withTokenValue("test-token")
                 .header("alg", "none")
-                .claim("userId", 1L)
+                .claim("userId", UUID.fromString("550e8400-e29b-41d4-a716-446655440000"))
                 .build();
 
         var authentication = new JwtAuthenticationToken(
