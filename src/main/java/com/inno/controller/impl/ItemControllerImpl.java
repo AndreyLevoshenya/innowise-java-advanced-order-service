@@ -1,6 +1,6 @@
 package com.inno.controller.impl;
 
-import com.inno.controller.BaseController;
+import com.inno.controller.ItemController;
 import com.inno.service.ItemService;
 import com.inno.service.dto.ItemDtoRequest;
 import com.inno.service.dto.ItemDtoResponse;
@@ -30,11 +30,11 @@ import static org.springframework.http.HttpStatus.CREATED;
 
 @RestController
 @RequestMapping(value = ITEMS_V1_API_PATH)
-public class ItemController implements BaseController<ItemDtoRequest, ItemDtoResponse, Long> {
+public class ItemControllerImpl implements ItemController {
     private final ItemService itemService;
 
     @Autowired
-    public ItemController(ItemService itemService) {
+    public ItemControllerImpl(ItemService itemService) {
         this.itemService = itemService;
     }
 

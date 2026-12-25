@@ -10,10 +10,9 @@ public class RestClientConfig {
 
     @Bean
     public RestClient userServiceRestClient(
-            RestClient.Builder builder,
             @Value("${services.user-service.url}") String baseUrl
     ) {
-        return builder
+        return RestClient.builder()
                 .baseUrl(baseUrl)
                 .build();
     }

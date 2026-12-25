@@ -39,18 +39,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class OrderControllerIntegrationTest extends AbstractIntegrationTest {
+class OrderControllerImplIntegrationTest extends AbstractIntegrationTest {
 
     private static final String BY_ID = ORDERS_V1_API_PATH + "/{id}";
     private static final String MY_ORDERS = ORDERS_V1_API_PATH + "/my";
 
     private static final UUID TEST_USER_ID = UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
-    private static final UUID NOT_EXISTING_USER_ID = UUID.fromString("111e111-e11b-11d1-a111-111111110000");
+    private static final UUID NOT_EXISTING_USER_ID = UUID.fromString("1111e111-e11b-11d1-a111-111111110000");
     private static final long NOT_EXISTING_ID = 999_999L;
 
     private static final String USER_SERVICE_RESPONSE = """
             {
-                "id": 1,
+                "id": "550e8400-e29b-41d4-a716-446655440000",
                 "name": "Ivan",
                 "surname": "Petrov",
                 "birthDate": "1998-05-20",
@@ -194,7 +194,7 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
                     .body("status", equalTo("NEW"))
                     .body("totalPrice", equalTo(20.00f))
                     .body("orderItems", hasSize(1))
-                    .body("user.id", equalTo(TEST_USER_ID))
+                    .body("user.id", equalTo(TEST_USER_ID.toString()))
                     .body("user.email", equalTo("ivan@example.com"))
                     .extract()
                     .jsonPath()
@@ -326,7 +326,7 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
                     .body("status", equalTo("NEW"))
                     .body("totalPrice", equalTo(20.00f))
                     .body("orderItems", hasSize(1))
-                    .body("user.id", equalTo(TEST_USER_ID))
+                    .body("user.id", equalTo(TEST_USER_ID.toString()))
                     .body("user.email", equalTo("ivan@example.com"));
         }
 
@@ -335,7 +335,7 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
         void shouldReturn404() {
             given()
                     .when()
-                    .get(BY_ID, NOT_EXISTING_USER_ID)
+                    .get(BY_ID, NOT_EXISTING_ID)
                     .then()
                     .statusCode(404);
         }
@@ -497,7 +497,7 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
                     .statusCode(200)
                     .body("totalElements", equalTo(2))
                     .body("content", hasSize(2))
-                    .body("content[0].user.id", equalTo(TEST_USER_ID));
+                    .body("content[0].user.id", equalTo(TEST_USER_ID.toString()));
         }
 
         @Test
@@ -560,7 +560,7 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
                     .body("id", equalTo((int) id))
                     .body("totalPrice", equalTo(45.00f))
                     .body("orderItems", hasSize(1))
-                    .body("user.id", equalTo(TEST_USER_ID));
+                    .body("user.id", equalTo(TEST_USER_ID.toString()));
 
             Order updated = orderRepository.findById(id).orElseThrow();
 
@@ -577,7 +577,7 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
                     .contentType(ContentType.JSON)
                     .body(orderBody(TEST_USER_ID, itemId, 2))
                     .when()
-                    .put(BY_ID, NOT_EXISTING_USER_ID)
+                    .put(BY_ID, NOT_EXISTING_ID)
                     .then()
                     .statusCode(404);
         }
@@ -663,7 +663,7 @@ class OrderControllerIntegrationTest extends AbstractIntegrationTest {
         void shouldReturn404() {
             given()
                     .when()
-                    .delete(BY_ID, NOT_EXISTING_USER_ID)
+                    .delete(BY_ID, NOT_EXISTING_ID)
                     .then()
                     .statusCode(404);
         }
